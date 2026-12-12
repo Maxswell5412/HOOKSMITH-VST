@@ -158,9 +158,9 @@ private:
     std::unique_ptr<juce::FileChooser> exampleChooser;
     void loadExampleInto (int lane, const juce::File& f);
     juce::OwnedArray<ui::LedButton> partTabs;
-    ui::Knob pStrum, pHp, pLp, pRes, pGain;
+    ui::Knob pStrum, pSlop, pHp, pLp, pRes, pGain;
     juce::ComboBox melHarm, melFlavor;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> pStrumA, pHpA, pLpA, pResA, pGainA;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> pStrumA, pSlopA, pHpA, pLpA, pResA, pGainA;
     // 808 (bass tab)
     juce::ComboBox wobRate;
     ui::Knob wobDepth, stutterK, glideK, driveK;

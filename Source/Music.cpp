@@ -361,6 +361,14 @@ std::vector<int> voiceChord (int rootPc, const std::vector<int>& ivs, int genre,
             {
                 candidates.push_back (close);
             }
+            if (close.size() >= 3)
+            {
+                // open voicing: the 2nd note up an octave, so low chords can stay clear instead of muddy
+                auto open = close;
+                open[1] += 12;
+                std::sort (open.begin(), open.end());
+                candidates.push_back (open);
+            }
 
             if (wide && close.size() >= 3)
             {
@@ -393,6 +401,18 @@ std::vector<int> voiceChord (int rootPc, const std::vector<int>& ivs, int genre,
         if (wide && ! isWide) cost += 6.0;                                   // wide voicings win when asked for
         if (! prev.empty()) cost += 0.7 * std::abs (c.back() - prev.back()); // keep the top note singing (often the same note)
         if (! prev.empty() && c.back() == prev.back()) cost -= 1.5;
+        // common tones: notes that stay put from the last chord make the change sound smooth and "expensive"
+        if (! prev.empty())
+            for (int x : c)
+                if (std::find (prev.begin(), prev.end(), x) != prev.end()) cost -= 0.8;
+        // low-end mud (the classic low interval limits): below C3 keep notes a 5th apart,
+        // below E3 no seconds; 3rds down there are allowed but cost a little
+        for (size_t i = 1; i < c.size(); ++i)
+        {
+            const int gap = c[i] - c[i - 1];
+            if ((c[i - 1] < 48 && gap < 7) || (c[i - 1] < 52 && gap < 3)) cost += 9.0;
+            else if (c[i - 1] < 52 && gap < 7) cost += 1.5;
+        }
         if (cost < bestCost) { bestCost = cost; best = c; }
     }
     if (best.empty() && ! candidates.empty()) best = candidates.front();
@@ -1997,12 +2017,17 @@ void strumParts (Ctx& c)
             const bool onBeat = std::abs (t - std::round (t)) < 0.02;
             if (n > 1)
             {
-                const double step = std::min (0.045 * amt, 0.16 / (double) (n - 1));
+                // up to the middle of the knob: a quick hand roll. Past 60% it opens into a slow harp / guitar strum.
+                const double step = std::min (0.045 * amt + 0.09 * std::max (0.0, amt - 0.6), 0.28 / (double) (n - 1));
                 for (size_t k = 0; k < n; ++k)
                 {
                     auto& nt = notes[i + k];
-                    const double d = step * (double) (onBeat ? k : n - 1 - k);
+                    const size_t order = onBeat ? k : n - 1 - k;
+                    const double d = step * (double) order;
                     nt.start += d; nt.len = std::max (0.05, nt.len - d);
+                    // the strum fades a little as it travels across the strings
+                    const double fade = 1.0 - 0.12 * amt * (double) order / (double) (n - 1);
+                    nt.vel = std::clamp ((int) std::lround (nt.vel * fade), 1, 127);
                 }
             }
             else
@@ -2012,6 +2037,37 @@ void strumParts (Ctx& c)
                 nt.start += d; nt.len = std::max (0.05, nt.len - d);
             }
             i = j;
+        }
+    }
+}
+
+// PART TONE SLOP: a loose, played-by-hand feel. The timing drifts and breathes over the bar
+// (mostly a touch behind the beat), notes of a chord land a little apart, and the velocities go uneven.
+// Seeded by the part, so the same settings always give the same feel.
+void slopParts (Ctx& c)
+{
+    const uint32_t seeds[] = { c.s.harmonySeed, c.s.melodySeed, c.s.bassSeed, c.s.drumSeed };
+    for (int l = 0; l < kNumLanes; ++l)
+    {
+        const double amt = std::clamp ((double) c.s.laneSlop[(size_t) l], 0.0, 1.0);
+        if (amt <= 0.001) continue;
+        auto& notes = c.p->lanes[(size_t) l];
+        std::sort (notes.begin(), notes.end(), [] (const NoteEv& a, const NoteEv& b)
+                   { return a.start < b.start - 1.0e-9 || (std::abs (a.start - b.start) <= 1.0e-9 && a.pitch < b.pitch); });
+        Rng r (seedFor (seeds[l], 401, (uint64_t) l));
+        const double laneScale = l == DrumsLane ? 0.6 : 1.0;   // drums stay a little tighter so the groove holds
+        double drift = 0.0;
+        for (auto& n : notes)
+        {
+            drift = drift * 0.85 + (r.uni() * 2.0 - 1.0) * 0.15;   // slow wander, not random jitter
+            const double jitter = r.uni() * 2.0 - 1.0;
+            const double late = 0.35 + 0.65 * r.uni();             // mostly behind the beat
+            double d = amt * laneScale * (0.03 * drift + 0.015 * jitter + 0.025 * late);
+            if (n.start + d < 0.0) d = -n.start;
+            if (n.start + d >= c.length - 0.05) d = 0.0;
+            n.start += d;
+            if (d > 0.0) n.len = std::max (0.05, n.len - d);
+            n.vel = std::clamp (n.vel + (int) std::lround ((r.uni() * 2.0 - 1.0) * amt * 16.0), 1, 127);
         }
     }
 }
@@ -2520,6 +2576,7 @@ Pattern composeSection (const Settings& in)
     strumParts (c);
     applyGroove (c);
     machineGroove (c);
+    slopParts (c);
     applyNoteLength (c);
     return p;
 }

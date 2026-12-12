@@ -180,7 +180,7 @@ private:
                        *pFeel, *pFeelAmt, *pPocket, *pDynamics, *pStrum;
     std::array<std::atomic<float>*, kArpLanes> pArpOn {}, pArpRate {}, pArpMode {}, pArpOct {}, pArpGate {};
     std::array<std::atomic<float>*, hs::kNumLanes> pLaneOn {}, pLaneSound {}, pLaneOct {}, pLaneVol {}, pLaneLen {}, pLanePatch {}, pMachine {}, pFlavor {}, pExag {}, pFunk {},
-                                                        pPartStrum {}, pPartHp {}, pPartLp {}, pPartGain {}, pPartRes {};
+                                                        pPartStrum {}, pPartSlop {}, pPartHp {}, pPartLp {}, pPartGain {}, pPartRes {};
     std::atomic<float>* pMelHarm = nullptr; std::atomic<float>* pMelFlavor = nullptr;
     std::atomic<float>* pChanges = nullptr; std::atomic<float>* pVoicing = nullptr;
     std::atomic<float> *p808Drive = nullptr, *pWobRate = nullptr, *pWobDepth = nullptr, *pStutter = nullptr, *pGlide = nullptr;

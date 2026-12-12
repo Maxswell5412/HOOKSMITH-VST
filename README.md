@@ -49,6 +49,12 @@ Needs CMake 3.22+ and a C++17 compiler (Xcode on Mac, Visual Studio 2022 on Wind
 
 ---
 
+## New in v0.8: SMOOTHER CHORDS, SLOP and a bigger STRUM
+Inspired by how chord synths like Telepathic Instruments' Orchid make chords sound musical:
+- **Smarter voice leading:** chords now hold on to the notes they share with the last chord (common tones), and the low end stays clear: nothing tighter than a 5th below C3, no seconds below E3. Low & Dark voicings can open up instead of turning to mud.
+- **SLOP** (new PART TONE knob, every part): a loose, played-by-hand feel. The timing drifts and breathes over the bar (mostly a touch behind the beat), chord notes land a little apart and the velocities go uneven. Left = tight. Drums get a gentler dose so the groove holds.
+- **STRUM goes further:** up to the middle it's the same quick hand roll. Past 60% it opens into a slow harp / guitar strum, and the strum fades a little as it travels across the notes.
+
 ## New in v0.7: LOAD EXAMPLE
 Give HOOKSMITH your own idea, as a **MIDI file or an audio loop** (WAV, AIFF, FLAC, MP3):
 - **BASS / MELODY:** HOOKSMITH listens (pitch tracking that works down to 808s), then the part **copies** it, moved into your song's key. Press that part's **GENERATE** for **new versions** on the same rhythm and shape, fitted to your chords.

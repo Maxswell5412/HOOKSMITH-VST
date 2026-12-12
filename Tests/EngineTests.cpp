@@ -448,10 +448,10 @@ int main()
         double bassLate = 0; size_t k = 0;
         for (size_t i = 0; i < std::min (st.lanes[BassLane].size(), base.lanes[BassLane].size()); ++i, ++k) bassLate += st.lanes[BassLane][i].start - base.lanes[BassLane][i].start;
         CHECK (k > 0 && bassLate / (double) k > 0.01, "bass STRUM lays back (%.3f beats)", k ? bassLate / (double) k : 0.0);
-        double spread0 = 0, spread1 = 0;
-        for (auto& e : base.lanes[ChordsLane]) spread0 += e.start - std::round (e.start * 4) / 4;
-        for (auto& e : st.lanes[ChordsLane]) spread1 += e.start - std::round (e.start * 4) / 4;
-        CHECK (spread1 > spread0 + 0.01 * (double) st.lanes[ChordsLane].size(), "chord STRUM rolls the notes (%.2f vs %.2f)", spread1, spread0);
+        double roll = 0; size_t rc = 0;
+        for (size_t i = 0; i < std::min (st.lanes[ChordsLane].size(), base.lanes[ChordsLane].size()); ++i, ++rc)
+            roll += st.lanes[ChordsLane][i].start - base.lanes[ChordsLane][i].start;
+        CHECK (rc > 0 && roll / (double) rc > 0.01, "chord STRUM rolls the notes (%.3f beats)", rc ? roll / (double) rc : 0.0);
         // 808 STUTTER: more, shorter bass hits; GLIDE: notes overlap the next one (so a mono 808 slides)
         {
             Settings b = s; b.genre = 9; b.bassStutter = 1.0f;
@@ -467,7 +467,57 @@ int main()
             CHECK (slides >= 1, "808 GLIDE makes slides (%d)", slides);
             for (auto& n : st.lanes[BassLane]) CHECK (n.len > 0 && n.pitch >= 20 && n.pitch <= 84, "stutter notes valid");
         }
-        std::printf ("melody harmony + flavor + strum + 808 ok\n");
+        // SLOP: notes move off the grid by a small, musical amount, the same way every time
+        {
+            auto sl = s; sl.laneSlop = { 1.0f, 1.0f, 1.0f, 1.0f };
+            const auto a = compose (sl), b = compose (sl);
+            for (int l = 0; l < kNumLanes; ++l)
+            {
+                CHECK (a.lanes[(size_t) l].size() == base.lanes[(size_t) l].size(), "SLOP keeps every note (lane %d)", l);
+                double moved = 0, maxMove = 0; size_t cnt = 0;
+                for (size_t i = 0; i < std::min (a.lanes[(size_t) l].size(), base.lanes[(size_t) l].size()); ++i, ++cnt)
+                {
+                    const double d = std::abs (a.lanes[(size_t) l][i].start - base.lanes[(size_t) l][i].start);
+                    moved += d; maxMove = std::max (maxMove, d);
+                }
+                for (auto& n : a.lanes[(size_t) l]) CHECK (n.start >= 0 && n.len > 0 && n.vel >= 1 && n.vel <= 127, "SLOP notes valid");
+                if (cnt > 0)
+                {
+                    CHECK (moved / (double) cnt > 0.004, "SLOP loosens lane %d (%.4f beats)", l, moved / (double) cnt);
+                    CHECK (maxMove < 0.25, "SLOP stays musical on lane %d (max %.3f beats)", l, maxMove);
+                }
+                CHECK (a.lanes[(size_t) l].size() == b.lanes[(size_t) l].size(), "SLOP is repeatable");
+                for (size_t i = 0; i < a.lanes[(size_t) l].size(); ++i)
+                    CHECK (std::abs (a.lanes[(size_t) l][i].start - b.lanes[(size_t) l][i].start) < 1.0e-12, "SLOP is repeatable (lane %d)", l);
+            }
+        }
+        // Voice leading: the low end stays clear (no 2nds below E3, nothing tighter than a 5th below C3), and changes keep common tones
+        {
+            int mud = 0, common = 0, changes = 0, chordsSeen = 0;
+            for (int g = 0; g < (int) genreNames().size(); ++g)
+            {
+                auto v = s; v.genre = g; v.voicingStyle = 3;   // Low & Dark is where mud would show up
+                const auto p = compose (v);
+                for (size_t i = 0; i < p.chords.size(); ++i)
+                {
+                    const auto& n = p.chords[i].notes;
+                    ++chordsSeen;
+                    for (size_t k = 1; k < n.size(); ++k)
+                    {
+                        const int gap = n[k] - n[k - 1];
+                        if ((n[k - 1] < 48 && gap < 7) || (n[k - 1] < 52 && gap < 3)) ++mud;
+                    }
+                    if (i > 0)
+                    {
+                        ++changes;
+                        for (int x : n) if (std::find (p.chords[i - 1].notes.begin(), p.chords[i - 1].notes.end(), x) != p.chords[i - 1].notes.end()) { ++common; break; }
+                    }
+                }
+            }
+            CHECK (mud * 20 <= chordsSeen, "low end stays clear: %d muddy intervals in %d chords", mud, chordsSeen);
+            CHECK (changes == 0 || common >= changes / 2, "most chord changes keep a common tone (%d of %d)", common, changes);
+        }
+        std::printf ("melody harmony + flavor + strum + slop + voice leading + 808 ok\n");
     }
 
     std::printf ("%d patterns composed, %d failures\n", total, failures);
