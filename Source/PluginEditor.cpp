@@ -827,7 +827,9 @@ HooksmithPanel::HooksmithPanel (HooksmithProcessor& p)
         t->onClick = [this, l] { selectPartLane (l); };
         addAndMakeVisible (t);
     }
-    pStrum.setTooltip ("STRUM: notes played together roll like a guitar (down on the beat, up off it). Single notes lay back behind the beat");
+    pStrum.setTooltip ("STRUM: notes played together roll like a guitar (down on the beat, up off it). Past the middle it opens into a slow harp strum that fades across the notes. Single notes lay back behind the beat");
+    pSlop.setTooltip ("SLOP: a loose, played-by-hand feel. The timing drifts and breathes (mostly behind the beat), chord notes land a little apart and the velocities go uneven. Left = tight");
+    pSlop.setDoubleClickReturnValue (true, 0.0);
     pHp.setTooltip ("HIGH PASS: cuts the lows of this part (off at the left, up to 1.5 kHz)");
     pLp.setTooltip ("LOW PASS: a Moog-style 24 dB ladder filter, the Minimoog bass sound (off at the right, down to 300 Hz)");
     pRes.setTooltip ("RES: resonance for both filters. Turn it up with the LOW PASS for that singing Moog squelch");
@@ -838,7 +840,7 @@ HooksmithPanel::HooksmithPanel (HooksmithProcessor& p)
     pStrum.setDoubleClickReturnValue (true, 0.0);
     pHp.setDoubleClickReturnValue (true, 0.0);
     pLp.setDoubleClickReturnValue (true, 1.0);
-    for (auto* k : { &pStrum, &pHp, &pLp, &pRes, &pGain }) addAndMakeVisible (*k);
+    for (auto* k : { &pStrum, &pSlop, &pHp, &pLp, &pRes, &pGain }) addAndMakeVisible (*k);
     // 808
     wobRate.addItemList ({ "Off", "1/2", "1/4", "1/4 Triplet", "1/8", "1/8 Triplet", "1/16" }, 1);
     wobRate.setTooltip ("WOBBLE: sweeps the bass LOW PASS in time with your DAW (dubstep / trap wobble). Pick the speed here");
@@ -955,9 +957,10 @@ void HooksmithPanel::selectPartLane (int lane)
 {
     partLane = juce::jlimit (0, hs::kNumLanes - 1, lane);
     auto id = [this] (const char* w) { return HooksmithProcessor::laneParam (partLane, w); };
-    pStrumA.reset(); pHpA.reset(); pLpA.reset(); pResA.reset(); pGainA.reset();
+    pStrumA.reset(); pSlopA.reset(); pHpA.reset(); pLpA.reset(); pResA.reset(); pGainA.reset();
     pResA   = std::make_unique<SA> (proc.apvts, id ("res"), pRes);
     pStrumA = std::make_unique<SA> (proc.apvts, id ("pstrum"), pStrum);
+    pSlopA  = std::make_unique<SA> (proc.apvts, id ("pslop"), pSlop);
     pHpA    = std::make_unique<SA> (proc.apvts, id ("hp"), pHp);
     pLpA    = std::make_unique<SA> (proc.apvts, id ("lp"), pLp);
     pGainA  = std::make_unique<SA> (proc.apvts, id ("gain"), pGain);
@@ -1140,8 +1143,8 @@ void HooksmithPanel::resized()
         exampleLcd = exRow;
         auto c = partArea.reduced (14, 0).withTrimmedTop (36).withHeight (48);
         auto left = c.removeFromLeft (520);
-        const int kw = left.getWidth() / 5;
-        for (auto* k : { &pStrum, &pHp, &pLp, &pRes, &pGain })
+        const int kw = left.getWidth() / 6;
+        for (auto* k : { &pStrum, &pSlop, &pHp, &pLp, &pRes, &pGain })
             k->setBounds (left.removeFromLeft (kw).withSizeKeepingCentre (42, 42).translated (0, -4));
         c.removeFromLeft (20);
         melGroup = c;
@@ -1402,7 +1405,7 @@ void HooksmithPanel::renderBackground()
     title (partArea, "PART TONE", "per part");
     caption (changesBox, "CHANGES", -13.0f);
     caption (voicingBox, "VOICING", -13.0f);
-    knobLabel (pStrum, "STRUM"); knobLabel (pHp, "HIGH PASS"); knobLabel (pLp, "LOW PASS"); knobLabel (pRes, "RES"); knobLabel (pGain, "GAIN  (BUS COMP)");
+    knobLabel (pStrum, "STRUM"); knobLabel (pSlop, "SLOP"); knobLabel (pHp, "HIGH PASS"); knobLabel (pLp, "LOW PASS"); knobLabel (pRes, "RES"); knobLabel (pGain, "GAIN  (BUS COMP)");
     {
         // divider before the part's own section (MELODY / 808)
         g.setColour (juce::Colours::black.withAlpha (0.55f));

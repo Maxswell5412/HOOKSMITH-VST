@@ -184,6 +184,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout HooksmithProcessor::createLa
 
         // PART TONE for this part
         layout.add (std::make_unique<AudioParameterFloat> (ParameterID { laneParam (l, "pstrum"), 1 }, n + "Strum", NormalisableRange<float> (0.0f, 1.0f), 0.0f));
+        layout.add (std::make_unique<AudioParameterFloat> (ParameterID { laneParam (l, "pslop"), 1 },  n + "Slop", NormalisableRange<float> (0.0f, 1.0f), 0.0f,
+                                                           AudioParameterFloatAttributes().withStringFromValueFunction (
+                                                               [] (float v, int) { return v < 0.005f ? String ("Tight") : String (roundToInt (v * 100.0f)) + "%"; })));
         layout.add (std::make_unique<AudioParameterFloat> (ParameterID { laneParam (l, "hp"), 1 },     n + "High Pass", NormalisableRange<float> (0.0f, 1.0f), 0.0f,
                                                            AudioParameterFloatAttributes().withStringFromValueFunction (
                                                                [] (float v, int) { return v < 0.003f ? String ("Off") : String (roundToInt (hs::PartTone::hpHz (v))) + " Hz"; })));
@@ -251,6 +254,7 @@ HooksmithProcessor::HooksmithProcessor()
         pExag[(size_t) l]    = raw (laneParam (l, "exag"));
         pFunk[(size_t) l]    = raw (laneParam (l, "funk"));
         pPartStrum[(size_t) l] = raw (laneParam (l, "pstrum"));
+        pPartSlop[(size_t) l]  = raw (laneParam (l, "pslop"));
         pPartHp[(size_t) l]    = raw (laneParam (l, "hp"));
         pPartLp[(size_t) l]    = raw (laneParam (l, "lp"));
         pPartGain[(size_t) l]  = raw (laneParam (l, "gain"));
@@ -327,6 +331,7 @@ hs::Settings HooksmithProcessor::currentSettings() const
         s.machineExaggerate[(size_t) l] = std::round (pExag[(size_t) l]->load() * 50.0f) / 50.0f;
         s.machineFunk[(size_t) l] = std::round (pFunk[(size_t) l]->load() * 50.0f) / 50.0f;
         s.laneStrum[(size_t) l] = std::round (pPartStrum[(size_t) l]->load() * 50.0f) / 50.0f;
+        s.laneSlop[(size_t) l]  = std::round (pPartSlop[(size_t) l]->load() * 50.0f) / 50.0f;
     }
     return s;
 }
@@ -345,7 +350,7 @@ bool HooksmithProcessor::settingsChanged (const Settings& s) const
         || s.variant != o.variant || s.noteLength != o.noteLength
         || s.machine != o.machine || s.machineFlavor != o.machineFlavor
         || s.machineExaggerate != o.machineExaggerate || s.machineFunk != o.machineFunk
-        || s.laneStrum != o.laneStrum || s.melodyHarmony != o.melodyHarmony || s.melodyFlavor != o.melodyFlavor
+        || s.laneStrum != o.laneStrum || s.laneSlop != o.laneSlop || s.melodyHarmony != o.melodyHarmony || s.melodyFlavor != o.melodyFlavor
         || s.chordChanges != o.chordChanges || s.voicingStyle != o.voicingStyle
         || s.bassStutter != o.bassStutter || s.bassGlide != o.bassGlide;
 }

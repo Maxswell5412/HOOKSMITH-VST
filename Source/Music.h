@@ -171,6 +171,8 @@ struct Settings
     std::array<float, kNumLanes> machineFunk { 0, 0, 0, 0 };         // random push/pull and accents
     // PART TONE: STRUM per part (chords roll like a guitar, single notes lay back), 0..1
     std::array<float, kNumLanes> laneStrum { 0, 0, 0, 0 };
+    // PART TONE: SLOP per part (a loose, played-by-hand feel: timing that drifts and breathes, uneven velocities), 0..1
+    std::array<float, kNumLanes> laneSlop { 0, 0, 0, 0 };
     int melodyHarmony = 0;       // HARMONY: index into harmonyNames() (0 = off, 10 = Smart, the plugin's default)
     float bassGlide = 0.0f;      // 808 GLIDE: bass notes slide into each other (0..1)
     float bassStutter = 0.0f;    // 808 STUTTER: rolls (1/16, 1/16T, 1/32) on bass notes (0..1)
